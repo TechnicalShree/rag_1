@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+backend/.env
+backend/faiss_index/
+backend/logs/
+node_modules/
+.next/
+frontend/.env.local
+.DS_Store
