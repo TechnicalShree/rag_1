@@ -1,4 +1,4 @@
-import { QueryResponse, UploadResponse } from "@/types";
+import { ChatResponse, MemoryMode, QueryResponse, UploadResponse } from "@/types";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -22,6 +22,25 @@ export async function query(document_id: string, question: string): Promise<Quer
       body: JSON.stringify({ document_id, question }),
     })
   );
+}
+
+export async function chat(
+  session_id: string,
+  message: string,
+  document_id: string,
+  memory_mode: MemoryMode
+): Promise<ChatResponse> {
+  return json(
+    await fetch(`${API}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id, message, document_id, memory_mode }),
+    })
+  );
+}
+
+export async function clearChat(session_id: string): Promise<void> {
+  await fetch(`${API}/api/chat/${session_id}`, { method: "DELETE" });
 }
 
 export async function evaluate(

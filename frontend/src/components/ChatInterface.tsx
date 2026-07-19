@@ -1,13 +1,15 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { evaluate, query } from "@/lib/api";
+import { chat, clearChat, evaluate } from "@/lib/api";
 import { useSpeech } from "@/hooks/useSpeech";
-import { Message, UploadResponse } from "@/types";
+import { MemoryMode, Message, UploadResponse } from "@/types";
 
 export default function ChatInterface({ doc, onReset }: { doc: UploadResponse; onReset: () => void }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [memoryMode, setMemoryMode] = useState<MemoryMode>("summary");
+  const [sessionId] = useState(() => crypto.randomUUID());
   const bottomRef = useRef<HTMLDivElement>(null);
   const { listening, toggleListening, speak, stopSpeaking } = useSpeech((t) => ask(t));
 
@@ -20,13 +22,21 @@ export default function ChatInterface({ doc, onReset }: { doc: UploadResponse; o
     setBusy(true);
     setMessages((m) => [...m, { role: "user", content: q }]);
     try {
-      const res = await query(doc.document_id, q);
-      setMessages((m) => [...m, { role: "assistant", content: res.answer, sources: res.sources }]);
+      const res = await chat(sessionId, q, doc.document_id, memoryMode);
+      setMessages((m) => [
+        ...m,
+        { role: "assistant", content: res.answer, sources: res.sources, tools_used: res.tools_used },
+      ]);
     } catch (e: any) {
       setMessages((m) => [...m, { role: "assistant", content: `Error: ${e.message}` }]);
     } finally {
       setBusy(false);
     }
+  }
+
+  function reset() {
+    clearChat(sessionId).catch(() => {});
+    onReset();
   }
 
   async function runEval(i: number) {
@@ -41,12 +51,26 @@ export default function ChatInterface({ doc, onReset }: { doc: UploadResponse; o
     <div className="mx-auto flex h-screen max-w-3xl flex-col p-4">
       <header className="mb-3 flex items-center justify-between border-b border-slate-800 pb-3">
         <div>
-          <h1 className="font-semibold">{doc.filename}</h1>
-          <p className="text-xs text-slate-500">{doc.chunk_count} chunks indexed</p>
+          <h1 className="font-semibold">{doc.filename || "Agent chat (no document)"}</h1>
+          <p className="text-xs text-slate-500">
+            {doc.document_id ? `${doc.chunk_count} chunks indexed · ` : ""}tools: search · weather · RAG
+          </p>
         </div>
-        <button onClick={onReset} className="rounded-lg border border-slate-700 px-3 py-1.5 text-sm hover:bg-slate-800">
-          New document
-        </button>
+        <div className="flex items-center gap-2">
+          <select
+            value={memoryMode}
+            onChange={(e) => setMemoryMode(e.target.value as MemoryMode)}
+            className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-sm"
+            title="Chat memory strategy"
+          >
+            <option value="full">Memory: full history</option>
+            <option value="window">Memory: last 10</option>
+            <option value="summary">Memory: summary + last 10</option>
+          </select>
+          <button onClick={reset} className="rounded-lg border border-slate-700 px-3 py-1.5 text-sm hover:bg-slate-800">
+            New session
+          </button>
+        </div>
       </header>
 
       {doc.topics.length > 0 && (
@@ -82,11 +106,20 @@ export default function ChatInterface({ doc, onReset }: { doc: UploadResponse; o
               }`}
             >
               <p className="whitespace-pre-wrap text-sm leading-relaxed">{m.content}</p>
+              {m.role === "assistant" && m.tools_used && m.tools_used.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {m.tools_used.map((t) => (
+                    <span key={t} className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-amber-300">
+                      {t === "search_tool" ? "🔎 search" : t === "weather_tool" ? "🌦 weather" : "📚 RAG"}
+                    </span>
+                  ))}
+                </div>
+              )}
               {m.role === "assistant" && (
                 <div className="mt-2 flex gap-3 text-xs text-slate-400">
                   <button onClick={() => speak(m.content)} className="hover:text-white">🔊 Listen</button>
                   <button onClick={stopSpeaking} className="hover:text-white">⏹ Stop</button>
-                  {m.sources && !m.metrics && (
+                  {!!m.sources?.length && !m.metrics && (
                     <button onClick={() => runEval(i)} className="hover:text-white">📊 Evaluate (RAGAS)</button>
                   )}
                 </div>
@@ -127,7 +160,7 @@ export default function ChatInterface({ doc, onReset }: { doc: UploadResponse; o
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about the document…"
+          placeholder="Ask about the document, the weather, or the latest news…"
           className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 outline-none focus:border-blue-500"
         />
         <button

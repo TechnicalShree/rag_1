@@ -26,6 +26,19 @@ class QueryResponse(BaseModel):
     sources: list[SourceChunk]
 
 
+class ChatRequest(BaseModel):
+    session_id: str
+    message: str
+    document_id: str = ""
+    memory_mode: str = "summary"  # full | window | summary
+
+
+class ChatResponse(BaseModel):
+    answer: str
+    sources: list[SourceChunk]
+    tools_used: list[str]
+
+
 class DocRequest(BaseModel):
     document_id: str
 

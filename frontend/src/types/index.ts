@@ -17,9 +17,18 @@ export interface QueryResponse {
   sources: SourceChunk[];
 }
 
+export type MemoryMode = "full" | "window" | "summary";
+
+export interface ChatResponse {
+  answer: string;
+  sources: SourceChunk[];
+  tools_used: string[];
+}
+
 export interface Message {
   role: "user" | "assistant";
   content: string;
   sources?: SourceChunk[];
   metrics?: Record<string, number | null>;
+  tools_used?: string[];
 }

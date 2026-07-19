@@ -6,6 +6,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.models import (
+    ChatRequest,
+    ChatResponse,
     DocRequest,
     EvaluateRequest,
     EvaluateResponse,
@@ -13,7 +15,7 @@ from app.models import (
     QueryResponse,
     UploadResponse,
 )
-from app.services import document_processor, rag_pipeline
+from app.services import agent, document_processor, rag_pipeline
 
 MAX_PDF_BYTES = 50 * 1024 * 1024
 
@@ -62,6 +64,19 @@ def query(req: QueryRequest):
         return rag_pipeline.answer_question(req.document_id, req.question, req.top_k)
     except FileNotFoundError as e:
         raise HTTPException(404, str(e))
+
+
+@app.post("/api/chat", response_model=ChatResponse)
+def chat(req: ChatRequest):
+    if req.memory_mode not in ("full", "window", "summary"):
+        raise HTTPException(400, "memory_mode must be full, window, or summary")
+    return agent.chat(req.session_id, req.message, req.document_id, req.memory_mode)
+
+
+@app.delete("/api/chat/{session_id}")
+def clear_chat(session_id: str):
+    agent.clear_session(session_id)
+    return {"status": "cleared"}
 
 
 @app.post("/api/suggestions")

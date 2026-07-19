@@ -66,6 +66,14 @@ export default function UploadZone({ onUploaded }: { onUploaded: (r: UploadRespo
         )}
       </label>
       {error && <p className="text-center text-red-400">{error}</p>}
+      <button
+        onClick={() =>
+          onUploaded({ document_id: "", filename: "", chunk_count: 0, suggestions: [], topics: [] })
+        }
+        className="mx-auto block text-sm text-slate-400 underline hover:text-white"
+      >
+        Skip upload — chat with the agent (search + weather only)
+      </button>
     </div>
   );
 }
